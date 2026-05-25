@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Diagnóstico de Rutas — Colectivo23</title>
+<style>
+  :root {
+    --bg:#f7f8fc;--white:#ffffff;--text:#1a1d2e;--muted:#6b7280;--border:#e5e7eb;
+    --rt03:#7c3aed;--rt03b:#a78bfa;--rt13:#0ea5e9;--rt13b:#38bdf8;--rt18:#059669;--rt18b:#34d399;
+    --shadow:0 4px 24px rgba(0,0,0,.08);--radius:16px;--radius-sm:10px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{font-family:'Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden;}
+  .view{display:none;animation:fadeIn .4s ease;}
+  .view.active{display:block;}
+  @keyframes fadeIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+
+  .hero{background:linear-gradient(135deg,#1a1d2e 0%,#2d2060 50%,#1a3a4a 100%);color:white;padding:60px 24px 50px;text-align:center;position:relative;overflow:hidden;}
+  .hero::before{content:'';position:absolute;inset:0;background:radial-gradient(ellipse at 30% 50%,rgba(124,58,237,.25) 0%,transparent 60%),radial-gradient(ellipse at 70% 30%,rgba(14,165,233,.2) 0%,transparent 60%);pointer-events:none;}
+  .hero-badge{display:inline-block;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.2);border-radius:20px;padding:5px 16px;font-size:12px;font-weight:600;letter-spacing:1.5px;text-transform:uppercase;margin-bottom:20px;}
+  .hero h1{font-size:clamp(24px,4vw,40px);font-weight:800;line-height:1.2;margin-bottom:16px;max-width:700px;margin-left:auto;margin-right:auto;}
+  .hero h1 span{background:linear-gradient(90deg,var(--rt03b),var(--rt13b),var(--rt18b));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;}
+  .hero p{font-size:16px;color:rgba(255,255,255,.75);max-width:580px;margin:0 auto 32px;line-height:1.6;}
+  .c23-logo{position:absolute;top:20px;right:24px;font-size:14px;font-weight:700;color:rgba(255,255,255,.7);letter-spacing:1px;}
+
+  .diagram-section{background:var(--white);padding:48px 24px;}
+  .diagram-section h2{text-align:center;font-size:20px;font-weight:700;margin-bottom:8px;}
+  .diagram-section p.sub{text-align:center;color:var(--muted);font-size:14px;margin-bottom:40px;}
+  .diagram-wrap{max-width:860px;margin:0 auto;}
+  .diagram-top{display:flex;flex-direction:column;align-items:center;}
+  .rt03-clickable{background:linear-gradient(135deg,#7c3aed,#9d57f5);border-radius:30px;padding:10px 28px;font-size:13px;font-weight:800;color:white;cursor:pointer;margin-bottom:12px;letter-spacing:.5px;transition:transform .2s,box-shadow .2s;display:inline-block;box-shadow:0 4px 16px rgba(124,58,237,.3);}
+  .rt03-clickable:hover{transform:translateY(-2px);box-shadow:0 8px 24px rgba(124,58,237,.4);}
+  .funnel-stages{display:flex;flex-direction:column;align-items:center;gap:3px;width:100%;max-width:260px;margin:0 auto;}
+  .f-stage{display:flex;align-items:center;justify-content:center;border-radius:4px;cursor:pointer;transition:filter .2s,transform .15s;font-size:12.5px;font-weight:600;color:white;letter-spacing:.3px;}
+  .f-stage:hover{filter:brightness(1.15);transform:scale(1.03);}
+  .conn-svg{width:260px;height:50px;}
+  .routes-row{display:flex;gap:16px;justify-content:center;margin-top:0;flex-wrap:wrap;}
+  .route-card{flex:1;min-width:220px;max-width:300px;border-radius:var(--radius);padding:22px;cursor:pointer;transition:transform .2s,box-shadow .2s;border:2px solid transparent;position:relative;overflow:hidden;}
+  .route-card::before{content:'';position:absolute;top:0;left:0;right:0;height:4px;border-radius:16px 16px 0 0;}
+  .route-card:hover{transform:translateY(-4px);box-shadow:var(--shadow);}
+  .route-card.rt13{background:#f0f9ff;border-color:#bae6fd;}
+  .route-card.rt13::before{background:linear-gradient(90deg,var(--rt13),var(--rt13b));}
+  .route-card.rt18{background:#f0fdf4;border-color:#a7f3d0;}
+  .route-card.rt18::before{background:linear-gradient(90deg,var(--rt18),var(--rt18b));}
+  .route-card h3{font-size:14px;font-weight:700;margin-bottom:6px;}
+  .route-card.rt13 h3{color:var(--rt13);}
+  .route-card.rt18 h3{color:var(--rt18);}
+  .route-card p{font-size:12.5px;color:var(--muted);line-height:1.5;}
+  .route-card ul{list-style:none;margin-top:10px;}
+  .route-card ul li{font-size:12px;color:var(--muted);padding:2px 0;display:flex;gap:6px;align-items:flex-start;}
+  .route-card ul li::before{content:'→';font-size:10px;opacity:.6;margin-top:2px;flex-shrink:0;}
+
+  .cards-section{background:var(--bg);padding:48px 24px;}
+  .cards-section h2{text-align:center;font-size:20px;font-weight:700;margin-bottom:32px;}
+  .cards-grid{display:flex;gap:16px;max-width:860px;margin:0 auto;flex-wrap:wrap;justify-content:center;}
+  .summary-card{flex:1;min-width:220px;max-width:270px;background:var(--white);border-radius:var(--radius);padding:24px;box-shadow:var(--shadow);border-top:4px solid;}
+  .summary-card.c-rt03{border-color:var(--rt03);}
+  .summary-card.c-rt13{border-color:var(--rt13);}
+  .summary-card.c-rt18{border-color:var(--rt18);}
+  .summary-card .tag{font-size:11px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;margin-bottom:8px;}
+  .c-rt03 .tag{color:var(--rt03);}
+  .c-rt13 .tag{color:var(--rt13);}
+  .c-rt18 .tag{color:var(--rt18);}
+  .summary-card h3{font-size:15px;font-weight:700;margin-bottom:8px;}
+  .summary-card p{font-size:13px;color:var(--muted);line-height:1.5;}
+
+  .cta-section{background:linear-gradient(135deg,#1a1d2e,#2d2060);text-align:center;padding:60px 24px;}
+  .cta-section h2{color:white;font-size:26px;font-weight:800;margin-bottom:12px;}
+  .cta-section p{color:rgba(255,255,255,.7);font-size:15px;margin-bottom:32px;}
+
+  .btn-primary{background:linear-gradient(135deg,var(--rt03),var(--rt13));color:white;border:none;border-radius:50px;padding:16px 40px;font-size:16px;font-weight:700;cursor:pointer;transition:transform .2s,box-shadow .2s;box-shadow:0 8px 24px rgba(124,58,237,.4);}
+  .btn-primary:hover{transform:translateY(-2px);box-shadow:0 12px 32px rgba(124,58,237,.5);}
+  .btn-outline{background:transparent;color:var(--rt03);border:2px solid var(--rt03);border-radius:50px;padding:12px 28px;font-size:14px;font-weight:700;cursor:pointer;transition:all .2s;}
+  .btn-outline:hover{background:var(--rt03);color:white;}
+  .btn-ghost{background:var(--bg);color:var(--muted);border:1px solid var(--border);border-radius:50px;padding:10px 22px;font-size:13px;font-weight:600;cursor:pointer;transition:all .2s;}
+  .btn-ghost:hover{border-color:var(--rt03);color:var(--rt03);}
+
+  .modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:100;align-items:center;justify-content:center;padding:20px;}
+  .modal-overlay.open{display:flex;}
+  .modal{background:white;border-radius:var(--radius);max-width:480px;width:100%;max-height:80vh;overflow-y:auto;padding:32px;position:relative;animation:slideUp .3s ease;}
+  @keyframes slideUp{from{transform:translateY(30px);opacity:0}to{transform:translateY(0);opacity:1}}
+  .modal-close{position:absolute;top:16px;right:16px;background:var(--border);border:none;border-radius:50%;width:30px;height:30px;font-size:16px;cursor:pointer;display:flex;align-items:center;justify-content:center;color:var(--muted);}
+  .modal-close:hover{background:#d1d5db;}
+  .modal-tag{font-size:11px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;margin-bottom:8px;}
+  .modal h3{font-size:20px;font-weight:800;margin-bottom:12px;}
+  .modal p{font-size:14px;color:var(--muted);line-height:1.6;margin-bottom:12px;}
+  .modal ul{list-style:none;margin:8px 0 16px;}
+  .modal ul li{font-size:13px;color:var(--text);padding:5px 0;border-bottom:1px solid var(--border);display:flex;gap:8px;}
+  .modal ul li:last-child{border:none;}
+  .modal-ideal{background:var(--bg);border-radius:var(--radius-sm);padding:14px;font-size:13px;color:var(--muted);margin-top:12px;}
+  .modal-ideal strong{color:var(--text);}
+
+  .form-wrap{max-width:520px;margin:0 auto;padding:40px 20px 60px;}
+  .form-header{text-align:center;margin-bottom:32px;}
+  .form-header .step-badge{display:inline-block;background:#ede9fe;color:var(--rt03);font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;padding:4px 14px;border-radius:20px;margin-bottom:14px;}
+  .form-header h2{font-size:22px;font-weight:800;margin-bottom:8px;}
+  .form-header p{font-size:14px;color:var(--muted);line-height:1.5;}
+  .form-card{background:var(--white);border-radius:var(--radius);padding:28px;box-shadow:var(--shadow);}
+  .form-row{margin-bottom:18px;}
+  .form-row label{display:block;font-size:13px;font-weight:700;margin-bottom:6px;}
+  .form-row label .req{color:var(--rt03);}
+  .form-row label .opt{color:var(--muted);font-weight:400;font-size:12px;}
+  .form-row input[type=text],.form-row input[type=email]{width:100%;padding:11px 14px;border:2px solid var(--border);border-radius:var(--radius-sm);font-size:14px;font-family:inherit;color:var(--text);transition:border-color .2s;background:var(--bg);}
+  .form-row input:focus{outline:none;border-color:var(--rt03);background:white;}
+  .form-row input.error{border-color:#ef4444;}
+  .consent-row{background:#faf7ff;border:2px solid #ede9fe;border-radius:var(--radius-sm);padding:16px;margin-top:8px;}
+  .consent-row label{display:flex;gap:12px;align-items:flex-start;cursor:pointer;font-size:13px;color:var(--text);line-height:1.5;font-weight:400;}
+  .consent-row input[type=checkbox]{width:18px;height:18px;flex-shrink:0;margin-top:2px;accent-color:var(--rt03);cursor:pointer;}
+  .field-error{color:#ef4444;font-size:12px;margin-top:4px;display:none;}
+  .form-submit-row{margin-top:24px;}
+
+  .test-wrap{max-width:640px;margin:0 auto;padding:32px 20px 60px;}
+  .progress-bar-wrap{margin-bottom:28px;}
+  .progress-info{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-bottom:8px;font-weight:600;}
+  .progress-track{height:6px;background:var(--border);border-radius:99px;overflow:hidden;}
+  .progress-fill{height:100%;background:linear-gradient(90deg,var(--rt03),var(--rt13));border-radius:99px;transition:width .4s ease;}
+  .block-label{display:inline-block;font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;padding:4px 12px;border-radius:20px;margin-bottom:16px;}
+  .block-1{background:#ede9fe;color:var(--rt03);}
+  .block-2{background:#e0f2fe;color:var(--rt13);}
+  .block-3{background:#d1fae5;color:var(--rt18);}
+  .question-card{background:var(--white);border-radius:var(--radius);padding:32px;box-shadow:var(--shadow);margin-bottom:24px;}
+  .question-num{font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:10px;}
+  .question-text{font-size:18px;font-weight:700;line-height:1.4;margin-bottom:24px;}
+  .options-list{display:flex;flex-direction:column;gap:10px;}
+  .option-btn{background:var(--bg);border:2px solid var(--border);border-radius:var(--radius-sm);padding:14px 18px;font-size:14px;text-align:left;cursor:pointer;transition:all .2s;display:flex;gap:12px;align-items:flex-start;line-height:1.4;color:var(--text);}
+  .option-btn .opt-letter{font-weight:800;font-size:12px;color:var(--muted);flex-shrink:0;margin-top:2px;}
+  .option-btn:hover{border-color:var(--rt03);background:#faf7ff;}
+  .option-btn.selected{border-color:var(--rt03);background:#ede9fe;}
+  .option-btn.selected .opt-letter{color:var(--rt03);}
+  .test-nav{display:flex;gap:12px;justify-content:space-between;flex-wrap:wrap;}
+  .btn-nav{background:var(--white);border:2px solid var(--border);border-radius:50px;padding:11px 24px;font-size:14px;font-weight:600;cursor:pointer;transition:all .2s;color:var(--text);}
+  .btn-nav:hover{border-color:var(--rt03);color:var(--rt03);}
+  .btn-next{background:var(--rt03);color:white;border:2px solid var(--rt03);border-radius:50px;padding:11px 28px;font-size:14px;font-weight:700;cursor:pointer;transition:all .2s;}
+  .btn-next:hover{background:#6d28d9;border-color:#6d28d9;}
+  .btn-next:disabled{opacity:.4;cursor:not-allowed;}
+
+  .result-hero{padding:60px 24px 80px;text-align:center;color:white;position:relative;overflow:hidden;}
+  .result-hero::before{content:'';position:absolute;inset:0;background:radial-gradient(ellipse at 50% 100%,rgba(124,58,237,.3) 0%,transparent 60%);}
+  .result-badge{display:inline-block;padding:6px 18px;border-radius:20px;font-size:11px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;margin-bottom:16px;}
+  .result-hero h2{font-size:clamp(22px,4vw,36px);font-weight:800;margin-bottom:8px;}
+  .match-pct{font-size:clamp(48px,8vw,72px);font-weight:900;line-height:1;margin:12px 0;}
+  .match-label{font-size:14px;color:rgba(255,255,255,.6);}
+  .result-body{max-width:700px;margin:-40px auto 0;padding:0 20px 60px;position:relative;z-index:2;}
+  .result-main-card{background:white;border-radius:var(--radius);padding:28px;box-shadow:0 8px 40px rgba(0,0,0,.12);margin-bottom:20px;}
+  .result-main-card h3{font-size:18px;font-weight:800;margin-bottom:12px;}
+  .result-main-card p{font-size:14px;color:var(--muted);line-height:1.6;margin-bottom:16px;}
+  .ideal-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;}
+  .chip{font-size:12px;font-weight:600;padding:5px 12px;border-radius:20px;}
+  .signals-card,.compare-card{background:white;border-radius:var(--radius);padding:24px;box-shadow:var(--shadow);margin-bottom:20px;}
+  .signals-card h4,.compare-card h4{font-size:15px;font-weight:700;margin-bottom:16px;}
+  .signal-item{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid var(--border);font-size:13px;line-height:1.4;}
+  .signal-item:last-child{border:none;}
+  .signal-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;margin-top:4px;}
+  .compare-bar-row{margin-bottom:14px;}
+  .compare-bar-label{display:flex;justify-content:space-between;font-size:13px;font-weight:600;margin-bottom:6px;}
+  .compare-track{height:10px;background:var(--border);border-radius:99px;overflow:hidden;}
+  .compare-fill{height:100%;border-radius:99px;transition:width 1s ease;}
+  .secondary-card{background:var(--bg);border-radius:var(--radius);padding:20px;border:2px dashed var(--border);margin-bottom:20px;}
+  .secondary-card h4{font-size:11px;font-weight:700;margin-bottom:6px;color:var(--muted);text-transform:uppercase;letter-spacing:.8px;}
+  .secondary-card .sec-name{font-size:16px;font-weight:700;margin-bottom:6px;}
+  .secondary-card p{font-size:13px;color:var(--muted);line-height:1.5;}
+  .result-actions{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:8px;}
+
+  .save-status{background:white;border-radius:var(--radius);padding:16px 20px;box-shadow:var(--shadow);margin-bottom:20px;display:flex;align-items:center;gap:12px;font-size:13px;}
+  .save-status .save-icon{font-size:18px;flex-shrink:0;}
+  .save-status.saving{border-left:4px solid var(--rt13);}
+  .save-status.success{border-left:4px solid var(--rt18);}
+  .save-status.failed{border-left:4px solid #ef4444;}
+  .save-status .save-msg{flex:1;}
+  .save-status .save-msg strong{display:block;margin-bottom:2px;}
+  .save-status .save-msg span{color:var(--muted);}
+  .spinner{width:16px;height:16px;border:2px solid #e5e7eb;border-top-color:var(--rt13);border-radius:50%;animation:spin .7s linear infinite;flex-shrink:0;}
+  @keyframes spin{to{transform:rotate(360deg)}}
+
+  @media(max-width:600px){
+    .routes-row,.cards-grid,.result-actions{flex-direction:column;align-items:center;}
+    .test-nav{flex-direction:column;}
+    .btn-nav,.btn-next{width:100%;text-align:center;}
+  }
+</style>
+</head>
+<body>
+
+<!-- VIEW: EXPLORE -->
+<div id="view-explore" class="view active">
+  <div class="hero">
+    <div class="c23-logo">Colectivo23</div>
+    <div class="hero-badge">Diagnóstico de Rutas</div>
+    <h1>Cómo <span>RT03</span> abre camino hacia <span>RT13</span> y <span>RT18</span></h1>
+    <p>RT03 construye la base del growth dentro del funnel; desde ahí, RT13 y RT18 se desarrollan como rutas paralelas: una enfocada en inteligencia de crecimiento y otra en operación de revenue.</p>
+    <button class="btn-primary" onclick="document.querySelector('.diagram-section').scrollIntoView({behavior:'smooth'})">Explorar el diagrama ↓</button>
+  </div>
+  <div class="diagram-section">
+    <h2>El ecosistema de rutas</h2>
+    <p class="sub">Haz click en cualquier elemento para aprender más</p>
+    <div class="diagram-wrap">
+      <div class="diagram-top">
+        <div class="rt03-clickable" onclick="openModal('rt03')">RT03 — Growth Marketing ▾</div>
+        <div class="funnel-stages" onclick="openModal('funnel')">
+          <div class="f-stage" style="width:90%;height:38px;background:#8b5cf6;" onclick="event.stopPropagation();openModal('awareness')">Awareness</div>
+          <div class="f-stage" style="width:80%;height:36px;background:#6d8ef5;" onclick="event.stopPropagation();openModal('acquisition')">Acquisition</div>
+          <div class="f-stage" style="width:70%;height:36px;background:#3b82f6;" onclick="event.stopPropagation();openModal('activation')">Activation</div>
+          <div class="f-stage" style="width:60%;height:36px;background:#0891b2;" onclick="event.stopPropagation();openModal('retention')">Retention</div>
+          <div class="f-stage" style="width:48%;height:36px;background:#0d9488;" onclick="event.stopPropagation();openModal('referral')">Referral</div>
+          <div class="f-stage" style="width:36%;height:36px;background:#059669;" onclick="event.stopPropagation();openModal('revenue')">Revenue</div>
+        </div>
+        <p style="font-size:11px;color:var(--muted);margin-top:6px;">↑ Haz click en el funnel o en cada etapa</p>
+        <svg class="conn-svg" viewBox="0 0 260 50" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M130 0 L50 50" stroke="#d1d5db" stroke-width="2" stroke-dasharray="5,4"/>
+          <path d="M130 0 L210 50" stroke="#d1d5db" stroke-width="2" stroke-dasharray="5,4"/>
+          <polygon points="44,44 50,50 56,44" fill="#d1d5db"/>
+          <polygon points="204,44 210,50 216,44" fill="#d1d5db"/>
+        </svg>
+      </div>
+      <div class="routes-row">
+        <div class="route-card rt18" onclick="openModal('rt18')">
+          <h3>RT18 — RevOps</h3>
+          <p>Opera, gobierna y optimiza el sistema de revenue.</p>
+          <ul><li>CRM &amp; pipeline</li><li>Lead management</li><li>Sales handoffs</li><li>Revenue reporting</li><li>Governance</li></ul>
+        </div>
+        <div class="route-card rt13" onclick="openModal('rt13')">
+          <h3>RT13 — Growth Intelligence</h3>
+          <p>Conecta datos, IA y decisiones para escalar el crecimiento.</p>
+          <ul><li>Data integration</li><li>AI &amp; analytics</li><li>Decision systems</li><li>Experimentation engine</li><li>System optimization</li></ul>
+        </div>
+      </div>
+      <p style="text-align:center;font-size:12px;color:var(--muted);margin-top:20px;">↑ Haz click en RT13 o RT18 para conocer cada ruta</p>
+    </div>
+  </div>
+  <div class="cards-section">
+    <h2>Las tres rutas en resumen</h2>
+    <div class="cards-grid">
+      <div class="summary-card c-rt03"><div class="tag">RT03</div><h3>Growth Marketing</h3><p>Diseña, ejecuta y optimiza el crecimiento dentro del funnel.</p></div>
+      <div class="summary-card c-rt13"><div class="tag">RT13</div><h3>Growth Intelligence</h3><p>Conecta datos, IA y decisiones para escalar el crecimiento.</p></div>
+      <div class="summary-card c-rt18"><div class="tag">RT18</div><h3>RevOps</h3><p>Opera, gobierna y optimiza el sistema de revenue.</p></div>
+    </div>
+  </div>
+  <div class="cta-section">
+    <h2>¿A qué ruta perteneces?</h2>
+    <p>Responde 11 preguntas y descubre cuál ruta encaja mejor con tu perfil, contexto y objetivos.</p>
+    <button class="btn-primary" onclick="showView('view-form')" style="font-size:17px;padding:18px 48px;">¡Conoce a qué ruta perteneces! →</button>
+  </div>
+</div>
+
+<!-- VIEW: FORM -->
+<div id="view-form" class="view">
+  <div class="form-wrap">
+    <div class="form-header">
+      <div class="step-badge">Paso 1 de 2 — Tu información</div>
+      <h2>Antes de comenzar, cuéntanos quién eres</h2>
+      <p>Usaremos esta información para personalizar tu resultado y guardar tu diagnóstico de forma segura.</p>
+    </div>
+    <div class="form-card">
+      <div class="form-row">
+        <label>Nombre <span class="req">*</span></label>
+        <input type="text" id="f-nombre" placeholder="Tu nombre completo">
+        <div class="field-error" id="err-nombre">Por favor ingresa tu nombre.</div>
+      </div>
+      <div class="form-row">
+        <label>Email <span class="req">*</span></label>
+        <input type="email" id="f-email" placeholder="tu@email.com">
+        <div class="field-error" id="err-email">Por favor ingresa un email válido.</div>
+      </div>
+      <div class="form-row">
+        <label>Empresa <span class="opt">(opcional)</span></label>
+        <input type="text" id="f-empresa" placeholder="Nombre de tu empresa u organización">
+      </div>
+      <div class="form-row">
+        <label>Cargo <span class="opt">(opcional)</span></label>
+        <input type="text" id="f-cargo" placeholder="Tu cargo o rol actual">
+      </div>
+      <div class="consent-row">
+        <label>
+          <input type="checkbox" id="f-consent">
+          <span>Acepto que Colectivo23 guarde mis respuestas para recomendarme la ruta más adecuada y mejorar la orientación de sus programas.</span>
+        </label>
+        <div class="field-error" id="err-consent">Debes aceptar el consentimiento para continuar.</div>
+      </div>
+      <div class="form-submit-row">
+        <button class="btn-primary" style="width:100%;font-size:15px;padding:14px;" onclick="submitForm()">Comenzar diagnóstico →</button>
+      </div>
+    </div>
+    <p style="text-align:center;margin-top:16px;">
+      <button class="btn-ghost" onclick="showView('view-explore')">← Volver a explorar</button>
+    </p>
+  </div>
+</div>
+
+<!-- VIEW: TEST -->
+<div id="view-test" class="view">
+  <div class="test-wrap">
+    <div class="progress-bar-wrap">
+      <div class="progress-info">
+        <span id="block-info">Bloque 1: Tu contexto</span>
+        <span id="q-counter">1 / 11</span>
+      </div>
+      <div class="progress-track"><div class="progress-fill" id="progress-fill" style="width:9%"></div></div>
+    </div>
+    <div id="block-label-wrap"></div>
+    <div class="question-card">
+      <div class="question-num" id="q-num">Pregunta 1</div>
+      <div class="question-text" id="q-text"></div>
+      <div class="options-list" id="options-list"></div>
+    </div>
+    <div class="test-nav">
+      <button class="btn-nav" id="btn-back" onclick="prevQ()">← Anterior</button>
+      <button class="btn-next" id="btn-next-q" onclick="nextQ()" disabled>Siguiente →</button>
+    </div>
+  </div>
+</div>
+
+<!-- VIEW: RESULT -->
+<div id="view-result" class="view">
+  <div class="result-hero" id="result-hero">
+    <div class="result-badge" id="result-badge">Tu ruta recomendada</div>
+    <h2 id="result-title"></h2>
+    <div class="match-pct" id="result-pct"></div>
+    <div class="match-label">de afinidad con tu perfil</div>
+  </div>
+  <div class="result-body">
+    <div id="save-status-wrap"></div>
+    <div class="result-main-card" id="result-main-card">
+      <h3 id="res-card-title"></h3>
+      <p id="res-card-desc"></p>
+      <div class="ideal-chips" id="res-chips"></div>
+    </div>
+    <div class="signals-card">
+      <h4>🔍 Señales detectadas en tu perfil</h4>
+      <div id="signals-list"></div>
+    </div>
+    <div class="secondary-card" id="secondary-card">
+      <h4>Ruta complementaria</h4>
+      <div class="sec-name" id="sec-name"></div>
+      <p id="sec-desc"></p>
+    </div>
+    <div class="compare-card">
+      <h4>Comparativo de afinidad por ruta</h4>
+      <div id="compare-bars"></div>
+    </div>
+    <div class="result-actions">
+      <button class="btn-outline" onclick="showView('view-explore')">← Volver a explorar</button>
+      <button class="btn-primary" onclick="restartTest()">Reiniciar diagnóstico</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL -->
+<div class="modal-overlay" id="modal-overlay" onclick="closeModal(event)">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModalForce()">✕</button>
+    <div id="modal-body"></div>
+  </div>
+</div>
+
+<script>
+// ===== CONFIG =====
+const GOOGLE_APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwqGRhhaxbqZo6cG_8jvZUoDMwAfO0KDa9c_gXcqy-1F5kqeM8Umq3ymEqFuXmeyWe1/exec';
+const SUBMISSION_TOKEN = '1de-bqSf79Sl5HfSH6nffO1Ng8CYmh3yamY132CCUYwk';
+
+// ===== MODAL =====
+const modalData={
+  funnel:{tag:'El Funnel de Growth',tagColor:'#7c3aed',title:'¿Qué es el funnel de growth?',body:`<p>Es una forma de entender cómo una persona pasa desde descubrir una marca o producto hasta generar ingresos y recomendarlo a otros.</p><p><strong>Modelo AAARRR:</strong></p><ul><li>👁 <strong>Awareness</strong> — la persona descubre la marca o producto.</li><li>🎯 <strong>Acquisition</strong> — llega al producto o canal.</li><li>⚡ <strong>Activation</strong> — vive una primera experiencia de valor.</li><li>🔄 <strong>Retention</strong> — vuelve a usarlo o mantenerse activa.</li><li>📣 <strong>Referral</strong> — recomienda o comparte.</li><li>💰 <strong>Revenue</strong> — genera ingresos o monetización.</li></ul><div class="modal-ideal"><strong>Nota clave:</strong> RT03 trabaja directamente dentro de este funnel. RT13 y RT18 lo amplían desde otras capas del negocio.</div>`},
+  awareness:{tag:'Funnel — Etapa 1',tagColor:'#8b5cf6',title:'Awareness',body:`<p>Cómo las personas descubren la marca, el producto o el servicio por primera vez.</p><p>Incluye estrategias orgánicas, paid, contenido, SEO, redes sociales y cualquier táctica que genere visibilidad.</p><div class="modal-ideal">Es la entrada del funnel. Sin awareness, el resto no existe.</div>`},
+  acquisition:{tag:'Funnel — Etapa 2',tagColor:'#6d8ef5',title:'Acquisition',body:`<p>Cómo las personas llegan al producto, landing page, app o canal de conversión.</p><p>Mide el costo y la calidad de los usuarios que entran al funnel.</p><div class="modal-ideal">Métrica clave: CAC (Costo de Adquisición de Cliente).</div>`},
+  activation:{tag:'Funnel — Etapa 3',tagColor:'#3b82f6',title:'Activation',body:`<p>El primer momento de valor real para el usuario.</p><p>Optimizar la activación suele ser una de las mayores palancas de crecimiento.</p><div class="modal-ideal">Pregunta clave: ¿Cuál es el "aha moment" de tu producto?</div>`},
+  retention:{tag:'Funnel — Etapa 4',tagColor:'#0891b2',title:'Retention',body:`<p>La capacidad de que los usuarios regresen y sigan usando el producto con el tiempo.</p><p>Alta retención = bajo churn = crecimiento sostenible.</p><div class="modal-ideal">Métrica clave: Churn rate, DAU/MAU, cohort retention.</div>`},
+  referral:{tag:'Funnel — Etapa 5',tagColor:'#0d9488',title:'Referral',body:`<p>Cuando los usuarios existentes traen nuevos usuarios de forma orgánica.</p><p>Es uno de los canales de adquisición más eficientes.</p><div class="modal-ideal">Métrica clave: NPS, viral coefficient, referral rate.</div>`},
+  revenue:{tag:'Funnel — Etapa 6',tagColor:'#059669',title:'Revenue',body:`<p>El momento en que el usuario genera ingresos: compra, suscripción, upsell, upgrade.</p><div class="modal-ideal">Métrica clave: LTV, ARPU, MRR, expansión de revenue.</div>`},
+  rt03:{tag:'RT03',tagColor:'#7c3aed',title:'Growth Marketing',body:`<p>La ruta base para diseñar, ejecutar y optimizar estrategias de crecimiento dentro del funnel.</p><p><strong>Te ayuda a:</strong></p><ul><li>Entender el funnel AAARRR</li><li>Trabajar adquisición, activación, retención y revenue</li><li>Diseñar experimentos</li><li>Priorizar oportunidades</li><li>Medir resultados de growth</li></ul><div class="modal-ideal"><strong>Ideal para:</strong> personas que necesitan construir o fortalecer fundamentos de growth.</div>`},
+  rt13:{tag:'RT13',tagColor:'#0ea5e9',title:'Growth Intelligence',body:`<p>La ruta para quienes ya tienen base en growth y quieren dar el siguiente salto hacia sistemas más inteligentes.</p><p><strong>Te ayuda a:</strong></p><ul><li>Conectar datos, IA y decisiones</li><li>Diseñar sistemas de crecimiento</li><li>Construir dashboards y modelos de decisión</li><li>Automatizar procesos</li><li>Alinear áreas para escalar growth</li></ul><div class="modal-ideal"><strong>Ideal para:</strong> personas que quieren evolucionar de growth táctico a estratégico y sistémico.</div>`},
+  rt18:{tag:'RT18',tagColor:'#059669',title:'RevOps',body:`<p>La ruta enfocada en ordenar y optimizar la operación del revenue.</p><p><strong>Te ayuda a:</strong></p><ul><li>Mejorar CRM y pipeline</li><li>Organizar lead management</li><li>Trabajar handoffs entre áreas</li><li>Fortalecer reporting de revenue</li><li>Crear gobernanza operativa comercial</li></ul><div class="modal-ideal"><strong>Ideal para:</strong> personas cuyo reto principal está en revenue operations, CRM y procesos comerciales.</div>`}
+};
+function openModal(k){const d=modalData[k];if(!d)return;document.getElementById('modal-body').innerHTML=`<div class="modal-tag" style="color:${d.tagColor}">${d.tag}</div><h3>${d.title}</h3>${d.body}`;document.getElementById('modal-overlay').classList.add('open');}
+function closeModal(e){if(e.target===document.getElementById('modal-overlay'))closeModalForce();}
+function closeModalForce(){document.getElementById('modal-overlay').classList.remove('open');}
+
+// ===== QUESTIONS =====
+const questions=[
+  {block:1,blockLabel:'Bloque 1: Tu contexto',text:'¿Qué tan familiarizado estás con conceptos como funnel AAARRR, CAC, LTV, conversión, retención, experimentación y growth loops?',opts:[
+    {letter:'A',text:'No los conozco o los he escuchado, pero no los aplico.',score:{RT03:3},signal:'Necesitas fortalecer fundamentos de growth.'},
+    {letter:'B',text:'Conozco algunos y los aplico de forma básica en campañas o proyectos.',score:{RT03:2,RT13:1},signal:'Tienes contacto con growth, pero aún estás consolidando la base.'},
+    {letter:'C',text:'Los aplico regularmente para optimizar canales, conversiones o experimentos.',score:{RT13:2,RT03:1},signal:'Ya aplicas growth y podrías avanzar hacia sistemas más estratégicos.'},
+    {letter:'D',text:'Ya los domino y ahora quiero conectarlos con datos, IA, revenue, automatización o decisiones estratégicas.',score:{RT13:3,RT18:1},signal:'Buscas evolucionar hacia inteligencia y escalabilidad.'}
+  ]},
+  {block:1,blockLabel:'Bloque 1: Tu contexto',text:'¿Cuál describe mejor tu rol actual?',opts:[
+    {letter:'A',text:'Estoy empezando en marketing, growth, performance, producto o emprendimiento.',score:{RT03:3},signal:''},
+    {letter:'B',text:'Ejecuto campañas, experimentos, contenido, canales o iniciativas de crecimiento.',score:{RT03:2},signal:''},
+    {letter:'C',text:'Lidero o coordino iniciativas de growth, marketing, producto, datos o innovación.',score:{RT13:3},signal:''},
+    {letter:'D',text:'Trabajo cerca de ventas, revenue, CRM, operaciones comerciales o customer success.',score:{RT18:3},signal:''},
+    {letter:'E',text:'Soy founder, CEO o líder de negocio y quiero ordenar el crecimiento de mi empresa.',score:{RT13:2,RT18:2},signal:''}
+  ]},
+  {block:1,blockLabel:'Bloque 1: Tu contexto',text:'¿En qué contexto quieres aplicar lo aprendido?',opts:[
+    {letter:'A',text:'En mi propio emprendimiento o negocio pequeño.',score:{RT03:2,RT13:1},signal:''},
+    {letter:'B',text:'En una empresa donde estoy empezando a implementar growth.',score:{RT03:2},signal:''},
+    {letter:'C',text:'En una empresa con varias áreas: marketing, ventas, producto, data u operaciones.',score:{RT13:3,RT18:2},signal:''},
+    {letter:'D',text:'En una organización donde el principal reto está en ventas, CRM, pipeline o revenue.',score:{RT18:3},signal:''}
+  ]},
+  {block:1,blockLabel:'Bloque 1: Tu contexto',text:'¿Cuántas personas trabajan actualmente en tu empresa o unidad de negocio?',opts:[
+    {letter:'A',text:'1 a 5 personas.',score:{RT03:2},signal:''},
+    {letter:'B',text:'6 a 20 personas.',score:{RT03:1,RT13:1},signal:''},
+    {letter:'C',text:'21 a 100 personas.',score:{RT13:2,RT18:1},signal:''},
+    {letter:'D',text:'Más de 100 personas o varias áreas/equipos involucrados.',score:{RT13:2,RT18:2},signal:''}
+  ]},
+  {block:2,blockLabel:'Bloque 2: Tu foco de aprendizaje',text:'¿Cuál de estos desafíos se parece más a lo que necesitas aprender ahora?',opts:[
+    {letter:'A',text:'Entender y optimizar un funnel de crecimiento desde adquisición hasta retención.',score:{RT03:3},signal:'Tu foco en funnel y adquisición apunta a RT03.'},
+    {letter:'B',text:'Diseñar experimentos, priorizarlos y medir resultados con criterios claros.',score:{RT03:2,RT13:1},signal:''},
+    {letter:'C',text:'Crear un sistema que conecte datos, hipótesis, decisiones, IA y aprendizaje continuo.',score:{RT13:3},signal:'Tu interés en sistemas de decisión apunta a RT13.'},
+    {letter:'D',text:'Diseñar o mejorar procesos comerciales, CRM, lead management, handoffs y reporting de revenue.',score:{RT18:3},signal:'Tu foco en CRM y pipeline acerca tu perfil a RT18.'}
+  ]},
+  {block:2,blockLabel:'Bloque 2: Tu foco de aprendizaje',text:'¿Cómo esperas usar lo aprendido en tu día a día?',opts:[
+    {letter:'A',text:'Para ejecutar mejores campañas, experimentos y acciones de crecimiento.',score:{RT03:3},signal:''},
+    {letter:'B',text:'Para tomar mejores decisiones de crecimiento usando datos y análisis.',score:{RT13:3},signal:''},
+    {letter:'C',text:'Para automatizar procesos, conectar herramientas y reducir trabajo manual.',score:{RT13:2,RT18:1},signal:''},
+    {letter:'D',text:'Para ordenar la operación comercial, mejorar el CRM y gestionar mejor el pipeline.',score:{RT18:3},signal:''},
+    {letter:'E',text:'Para liderar equipos y alinear áreas alrededor de objetivos de crecimiento.',score:{RT13:2,RT18:1},signal:''}
+  ]},
+  {block:2,blockLabel:'Bloque 2: Tu foco de aprendizaje',text:'¿Qué rol quieres que tenga la IA en tu trabajo?',opts:[
+    {letter:'A',text:'Quiero empezar a usar IA para tareas básicas de marketing, contenido, análisis o productividad.',score:{RT03:2},signal:''},
+    {letter:'B',text:'Quiero usar IA para mejorar campañas, hipótesis, segmentación o experimentos.',score:{RT03:1,RT13:2},signal:''},
+    {letter:'C',text:'Quiero integrar IA en sistemas de decisión, automatización, dashboards o modelos de crecimiento.',score:{RT13:3},signal:'Tu interés en IA y sistemas de decisión apunta a RT13.'},
+    {letter:'D',text:'No es mi prioridad principal; me interesa más ordenar procesos comerciales, CRM o revenue.',score:{RT18:2},signal:''}
+  ]},
+  {block:2,blockLabel:'Bloque 2: Tu foco de aprendizaje',text:'¿Qué nivel de relación tienes con el CRM o los procesos comerciales?',opts:[
+    {letter:'A',text:'Casi no trabajo con CRM o solo lo uso como fuente de información.',score:{RT03:1,RT13:1},signal:''},
+    {letter:'B',text:'Uso datos del CRM para entender leads, conversiones o performance.',score:{RT13:2},signal:''},
+    {letter:'C',text:'Tengo influencia sobre cómo se configuran procesos, etapas, leads, reportes o automatizaciones del CRM.',score:{RT18:3},signal:'Tu trabajo con CRM y pipeline acerca tu perfil a RT18.'},
+    {letter:'D',text:'Mi reto principal es mejorar pipeline, lead scoring, routing, SLAs, handoffs o revenue reporting.',score:{RT18:4},signal:'Tu necesidad de ordenar el revenue apunta claramente a RT18.'}
+  ]},
+  {block:2,blockLabel:'Bloque 2: Tu foco de aprendizaje',text:'¿Qué tanto necesitas trabajar con otras áreas para lograr tus objetivos?',opts:[
+    {letter:'A',text:'Trabajo principalmente desde marketing o desde mi propia ejecución individual.',score:{RT03:2},signal:''},
+    {letter:'B',text:'Me coordino con algunas áreas, pero mi foco sigue siendo campañas, funnel o experimentos.',score:{RT03:1,RT13:1},signal:''},
+    {letter:'C',text:'Necesito alinear marketing, ventas, producto, data u operaciones para tomar mejores decisiones.',score:{RT13:3},signal:'Buscas alinear áreas y generar impacto de negocio.'},
+    {letter:'D',text:'Necesito alinear marketing, ventas y customer success para mejorar la operación de revenue.',score:{RT18:3},signal:''}
+  ]},
+  {block:3,blockLabel:'Bloque 3: Tus objetivos',text:'¿Qué resultado te gustaría lograr al terminar la ruta?',opts:[
+    {letter:'A',text:'Tener claridad para diseñar y ejecutar una estrategia de growth desde cero o con mejores fundamentos.',score:{RT03:3},signal:'Tu necesidad de estructurar el funnel te acerca a RT03.'},
+    {letter:'B',text:'Mejorar adquisición, activación, conversión, retención o experimentación.',score:{RT03:3},signal:''},
+    {letter:'C',text:'Diseñar un sistema de crecimiento inteligente, basado en datos, IA y decisiones estratégicas.',score:{RT13:4},signal:'Ya tienes base en growth y estás listo para un siguiente nivel.'},
+    {letter:'D',text:'Construir dashboards, modelos de decisión o mecanismos de aprendizaje para escalar crecimiento.',score:{RT13:3},signal:''},
+    {letter:'E',text:'Diseñar o mejorar el sistema operativo de revenue: CRM, procesos, reporting, pipeline y gobernanza.',score:{RT18:4},signal:'Tu objetivo de ordenar el revenue apunta a RT18.'}
+  ]},
+  {block:3,blockLabel:'Bloque 3: Tus objetivos',text:'¿Cuál de estos problemas se parece más al que quieres resolver?',opts:[
+    {letter:'A',text:'No tengo claro cómo hacer crecer un producto, servicio, canal o negocio de manera estructurada.',score:{RT03:3},signal:'Necesitas construir fundamentos de growth.'},
+    {letter:'B',text:'Tengo acciones de marketing o growth, pero necesito priorizar, experimentar y medir mejor.',score:{RT03:2,RT13:1},signal:''},
+    {letter:'C',text:'Tengo datos, campañas o herramientas, pero no están conectados en un sistema de decisiones.',score:{RT13:4},signal:'Buscas conectar herramientas y datos en un sistema inteligente.'},
+    {letter:'D',text:'Las áreas trabajan en silos y necesitamos una visión común de crecimiento.',score:{RT13:3},signal:''},
+    {letter:'E',text:'Hay fugas en el proceso comercial: leads mal gestionados, CRM desordenado, handoffs débiles o reporting poco confiable.',score:{RT18:4},signal:'Tu problema principal está en la operación de revenue.'}
+  ]}
+];
+
+// ===== STATE =====
+let currentQ=0,answers={},scores={RT03:0,RT13:0,RT18:0},signals=[];
+let userData={nombre:'',email:'',empresa:'',cargo:'',consentimiento:false};
+let lastPayload=null;
+
+function showView(id){document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));document.getElementById(id).classList.add('active');window.scrollTo(0,0);}
+
+// ===== FORM =====
+function submitForm(){
+  const nombre=document.getElementById('f-nombre').value.trim();
+  const email=document.getElementById('f-email').value.trim();
+  const consent=document.getElementById('f-consent').checked;
+  let ok=true;
+  ['err-nombre','err-email','err-consent'].forEach(id=>document.getElementById(id).style.display='none');
+  ['f-nombre','f-email'].forEach(id=>document.getElementById(id).classList.remove('error'));
+  if(!nombre){document.getElementById('err-nombre').style.display='block';document.getElementById('f-nombre').classList.add('error');ok=false;}
+  if(!email||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){document.getElementById('err-email').style.display='block';document.getElementById('f-email').classList.add('error');ok=false;}
+  if(!consent){document.getElementById('err-consent').style.display='block';ok=false;}
+  if(!ok)return;
+  userData={nombre,email,empresa:document.getElementById('f-empresa').value.trim(),cargo:document.getElementById('f-cargo').value.trim(),consentimiento:true};
+  startTest();
+}
+
+// ===== TEST =====
+function startTest(){currentQ=0;answers={};scores={RT03:0,RT13:0,RT18:0};signals=[];renderQ();showView('view-test');}
+function restartTest(){
+  userData={nombre:'',email:'',empresa:'',cargo:'',consentimiento:false};
+  ['f-nombre','f-email','f-empresa','f-cargo'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('f-consent').checked=false;
+  ['err-nombre','err-email','err-consent'].forEach(id=>document.getElementById(id).style.display='none');
+  ['f-nombre','f-email'].forEach(id=>document.getElementById(id).classList.remove('error'));
+  showView('view-form');
+}
+
+function renderQ(){
+  const q=questions[currentQ];
+  document.getElementById('q-num').textContent=`Pregunta ${currentQ+1}`;
+  document.getElementById('q-text').textContent=q.text;
+  document.getElementById('q-counter').textContent=`${currentQ+1} / ${questions.length}`;
+  document.getElementById('progress-fill').style.width=`${((currentQ+1)/questions.length)*100}%`;
+  document.getElementById('block-info').textContent=q.blockLabel;
+  const cls=q.block===1?'block-1':q.block===2?'block-2':'block-3';
+  document.getElementById('block-label-wrap').innerHTML=`<div class="block-label ${cls}">${q.blockLabel}</div>`;
+  const ol=document.getElementById('options-list');ol.innerHTML='';
+  q.opts.forEach((o,i)=>{
+    const btn=document.createElement('button');
+    btn.className='option-btn'+(answers[currentQ]===i?' selected':'');
+    btn.innerHTML=`<span class="opt-letter">${o.letter}</span><span>${o.text}</span>`;
+    btn.onclick=()=>selectOpt(i);
+    ol.appendChild(btn);
+  });
+  document.getElementById('btn-back').style.visibility=currentQ===0?'hidden':'visible';
+  const nb=document.getElementById('btn-next-q');
+  nb.disabled=answers[currentQ]===undefined;
+  nb.textContent=currentQ===questions.length-1?'Ver mi resultado →':'Siguiente →';
+}
+
+function selectOpt(i){answers[currentQ]=i;document.querySelectorAll('.option-btn').forEach((b,idx)=>b.classList.toggle('selected',idx===i));document.getElementById('btn-next-q').disabled=false;}
+function nextQ(){if(answers[currentQ]===undefined)return;if(currentQ<questions.length-1){currentQ++;renderQ();}else{calcResult();}}
+function prevQ(){if(currentQ>0){currentQ--;renderQ();}}
+
+// ===== CALC =====
+function calcResult(){
+  scores={RT03:0,RT13:0,RT18:0};signals=[];
+  questions.forEach((q,qi)=>{
+    const ai=answers[qi];if(ai===undefined)return;
+    const opt=q.opts[ai];
+    for(const[r,p] of Object.entries(opt.score))scores[r]=(scores[r]||0)+p;
+    if(opt.signal)signals.push(opt.signal);
+  });
+  signals=[...new Set(signals)].slice(0,5);
+  const total=Object.values(scores).reduce((a,b)=>a+b,0)||1;
+  const pcts={RT03:Math.round(scores.RT03/total*100),RT13:Math.round(scores.RT13/total*100),RT18:Math.round(scores.RT18/total*100)};
+  let sorted=Object.entries(pcts).sort((a,b)=>b[1]-a[1]);
+  let primary=sorted[0][0],secondary=sorted[1][0];
+  if(sorted[0][1]===sorted[1][1]){
+    const pair=[sorted[0][0],sorted[1][0]].sort().join('+');
+    const q1=answers[0]!==undefined?questions[0].opts[answers[0]].letter:null;
+    const q8=answers[7]!==undefined?questions[7].opts[answers[7]].letter:null;
+    if(pair==='RT03+RT13')primary=(q1==='A'||q1==='B')?'RT03':'RT13';
+    else if(pair==='RT13+RT18')primary=(q8==='C'||q8==='D')?'RT18':'RT13';
+    else if(pair==='RT03+RT18')primary=(q8==='C'||q8==='D')?'RT18':'RT03';
+  }
+  const diff=sorted[0][1]-sorted[1][1];
+  const showSec=sorted[1][1]>=25||diff<=10;
+  const ansLabels={};
+  questions.forEach((q,qi)=>{if(answers[qi]!==undefined)ansLabels[`P${qi+1}`]=q.opts[answers[qi]].letter;});
+  lastPayload={
+    token:SUBMISSION_TOKEN,nombre:userData.nombre,email:userData.email,
+    empresa:userData.empresa,cargo:userData.cargo,
+    ruta_recomendada:primary,ruta_secundaria:showSec?secondary:'',
+    match_rt03:pcts.RT03,match_rt13:pcts.RT13,match_rt18:pcts.RT18,
+    score_rt03:scores.RT03,score_rt13:scores.RT13,score_rt18:scores.RT18,
+    signals:signals.join(' | '),answers:JSON.stringify(ansLabels),
+    consentimiento:userData.consentimiento
+  };
+  showResult(primary,secondary,pcts,showSec);
+  setSaveStatus('saving');
+  submitToGoogleSheets(lastPayload).then(r=>setSaveStatus(r.ok?'success':'failed'));
+}
+
+// ===== SUBMIT =====
+async function submitToGoogleSheets(payload){
+  try{
+    await fetch(GOOGLE_APPS_SCRIPT_URL,{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify(payload)
+    });
+    return{ok:true};
+  }catch(err){
+    console.error('Error saving response:',err);
+    return{ok:false,err};
+  }
+}
+
+function setSaveStatus(state){
+  const wrap=document.getElementById('save-status-wrap');
+  if(state==='saving'){
+    wrap.innerHTML=`<div class="save-status saving"><div class="spinner"></div><div class="save-msg"><strong>Guardando tu resultado…</strong><span>Estamos registrando tu diagnóstico.</span></div></div>`;
+  }else if(state==='success'){
+    wrap.innerHTML=`<div class="save-status success"><div class="save-icon">✅</div><div class="save-msg"><strong>Resultado guardado correctamente.</strong><span>Tu diagnóstico ha sido registrado con éxito.</span></div></div>`;
+  }else{
+    wrap.innerHTML=`<div class="save-status failed"><div class="save-icon">⚠️</div><div class="save-msg"><strong>No pudimos guardar el resultado automáticamente.</strong><span>Puedes tomar captura de esta pantalla o intentar nuevamente.</span></div><button class="btn-ghost" onclick="retrySubmit()" style="flex-shrink:0;white-space:nowrap;margin-left:8px;">Reintentar</button></div>`;
+  }
+}
+function retrySubmit(){if(!lastPayload)return;setSaveStatus('saving');submitToGoogleSheets(lastPayload).then(r=>setSaveStatus(r.ok?'success':'failed'));}
+
+// ===== RESULT =====
+const resultContent={
+  RT03:{color:'#7c3aed',light:'#ede9fe',label:'RT03 — Growth Marketing',title:'Tu ruta recomendada es RT03 — Growth Marketing',desc:'Esta ruta es para ti si necesitas fortalecer la base de growth: entender el funnel, identificar oportunidades, diseñar experimentos, priorizar acciones, medir resultados y optimizar adquisición, activación, conversión, retención y revenue desde una lógica práctica.',chips:['Construyendo fundamentos','Estructurando growth','Mejorando ejecución y criterio'],secDesc:{RT13:'Tu perfil también muestra interés en conectar datos y sistemas de decisión, lo que te acerca a RT13 como siguiente paso natural.',RT18:'Hay elementos de tu perfil que se alinean con la operación de revenue, lo que hace a RT18 una ruta complementaria.'}},
+  RT13:{color:'#0ea5e9',light:'#e0f2fe',label:'RT13 — Growth Intelligence',title:'Tu ruta recomendada es RT13 — Growth Intelligence',desc:'Esta ruta es para ti si ya tienes una base de growth, marketing, producto o negocio, y ahora quieres dar el siguiente salto: conectar datos, IA, automatización, análisis predictivo, dashboards, experimentación y alineación entre áreas para construir sistemas de crecimiento más inteligentes y escalables.',chips:['De ejecutar a diseñar sistemas','IA y decisión basada en datos','Conectar áreas y escalar impacto'],secDesc:{RT03:'Tu perfil también refleja necesidad de fortalecer fundamentos de growth, lo que hace a RT03 un complemento valioso.',RT18:'Hay señales de necesidad operativa de revenue en tu perfil, haciendo de RT18 una ruta relevante.'}},
+  RT18:{color:'#059669',light:'#d1fae5',label:'RT18 — RevOps',title:'Tu ruta recomendada es RT18 — RevOps',desc:'Esta ruta es para ti si tu principal reto está en ordenar y optimizar el sistema operativo de revenue: CRM, pipeline, procesos comerciales, lead scoring, routing, handoffs, SLAs, reporting, gobernanza y eficiencia entre marketing, ventas y customer success.',chips:['Revenue operations','CRM y procesos comerciales','Eficiencia operativa del revenue'],secDesc:{RT03:'Tu perfil también muestra interés en fundamentos de growth y funnel, haciendo de RT03 una ruta complementaria.',RT13:'Hay señales de interés en inteligencia de crecimiento y datos en tu perfil, lo que acerca tu perfil a RT13 también.'}}
+};
+
+function showResult(primary,secondary,pcts,showSec){
+  const rc=resultContent[primary];
+  const hero=document.getElementById('result-hero');
+  hero.style.background=`linear-gradient(135deg,#1a1d2e 0%,${rc.color}88 60%,#1a3a4a 100%)`;
+  document.getElementById('result-badge').style.cssText=`background:${rc.color}33;color:#fff`;
+  document.getElementById('result-title').textContent=rc.label;
+  document.getElementById('result-pct').textContent=pcts[primary]+'%';
+  const card=document.getElementById('result-main-card');
+  card.style.borderTop=`4px solid ${rc.color}`;
+  document.getElementById('res-card-title').textContent=rc.title;
+  document.getElementById('res-card-title').style.color=rc.color;
+  document.getElementById('res-card-desc').textContent=rc.desc;
+  document.getElementById('res-chips').innerHTML=rc.chips.map(c=>`<span class="chip" style="background:${rc.light};color:${rc.color}">✓ ${c}</span>`).join('');
+  const sig=signals.length?signals:['Tu perfil ha sido analizado con base en tus respuestas.'];
+  document.getElementById('signals-list').innerHTML=sig.map(s=>`<div class="signal-item"><div class="signal-dot" style="background:${rc.color}"></div><span>${s}</span></div>`).join('');
+  const secCard=document.getElementById('secondary-card');
+  if(showSec){
+    secCard.style.display='';
+    const sc=resultContent[secondary];
+    secCard.style.borderColor=sc.color;
+    document.getElementById('sec-name').textContent=sc.label;
+    document.getElementById('sec-name').style.color=sc.color;
+    document.getElementById('sec-desc').textContent=rc.secDesc[secondary]||`Tu perfil también se alinea con ${secondary} como ruta complementaria.`;
+  }else{secCard.style.display='none';}
+  const colors={RT03:'#7c3aed',RT13:'#0ea5e9',RT18:'#059669'};
+  const names={RT03:'RT03 — Growth Marketing',RT13:'RT13 — Growth Intelligence',RT18:'RT18 — RevOps'};
+  document.getElementById('compare-bars').innerHTML=['RT03','RT13','RT18'].map(r=>`
+    <div class="compare-bar-row">
+      <div class="compare-bar-label"><span>${names[r]}</span><span style="font-weight:800;color:${colors[r]}">${pcts[r]}%</span></div>
+      <div class="compare-track"><div class="compare-fill" style="width:0%;background:${colors[r]}" data-w="${pcts[r]}"></div></div>
+    </div>`).join('');
+  showView('view-result');
+  setTimeout(()=>document.querySelectorAll('.compare-fill').forEach(el=>{el.style.width=el.dataset.w+'%';}),300);
+}
+</script>
+</body>
+</html>
