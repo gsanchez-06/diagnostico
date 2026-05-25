@@ -553,13 +553,11 @@ function calcResult(){
 // ===== SUBMIT =====
 async function submitToGoogleSheets(payload){
   try{
-    await fetch(GOOGLE_APPS_SCRIPT_URL,{
-      method:'POST',
-      mode:'no-cors',
-      headers:{'Content-Type':'text/plain;charset=utf-8'},
-      body:JSON.stringify(payload)
-    });
-    return{ok:true};
+    const params = new URLSearchParams();
+    for(const[k,v] of Object.entries(payload)) params.append(k, v);
+    const res = await fetch(GOOGLE_APPS_SCRIPT_URL + '?' + params.toString());
+    const json = await res.json();
+    return { ok: json.status === 'ok' };
   }catch(err){
     console.error('Error saving response:',err);
     return{ok:false,err};
